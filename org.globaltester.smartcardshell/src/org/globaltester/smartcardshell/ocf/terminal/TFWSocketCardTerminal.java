@@ -4,14 +4,14 @@ import java.io.IOException;
 import java.net.SocketException;
 
 import org.bouncycastle.asn1.ASN1InputStream;
+import org.bouncycastle.asn1.ASN1OctetString;
 import org.bouncycastle.asn1.ASN1OutputStream;
-import org.bouncycastle.asn1.ASN1Primitive;
-import org.bouncycastle.asn1.ASN1TaggedObject;
 import org.bouncycastle.asn1.DEROctetString;
 import org.bouncycastle.asn1.DERTaggedObject;
+import org.globaltester.logging.BasicLogger;
+import org.globaltester.logging.tags.LogLevel;
+import org.globaltester.smartcardshell.WrappingCardTerminalException;
 
-import de.persosim.simulator.tlv.TlvDataObject;
-import de.persosim.simulator.tlv.TlvDataObjectFactory;
 import opencard.core.terminal.CardID;
 import opencard.core.terminal.CardTerminalException;
 import opencard.core.terminal.CommandAPDU;
@@ -28,7 +28,6 @@ public class TFWSocketCardTerminal extends SocketCardTerminal {
 	}
 
 	public byte[] sendMessage(int slotID, int tag, byte[] bytes) throws CardTerminalException {
-		log.append("\n\nTest\n\n");
 		log.flush();
 		if (slotID != 0) {
 			throw new CardTerminalException("Unknown slot");
@@ -37,37 +36,19 @@ public class TFWSocketCardTerminal extends SocketCardTerminal {
 			throw new CardTerminalException("Not connected");
 		}
 
-		ASN1OutputStream out;
-		ASN1InputStream in;
-		ASN1Primitive derResponse;
-		try {
-			out = ASN1OutputStream.create(socket.getOutputStream());
-			in = new ASN1InputStream(socket.getInputStream());
-
+		try (var in = new ASN1InputStream(socket.getInputStream())){
+			var out = ASN1OutputStream.create(socket.getOutputStream());
+			
 			out.writeObject(new DERTaggedObject(false, 64, tag, new DEROctetString(bytes)));
 			out.flush();
 
-			derResponse = in.readObject();
+			ASN1OctetString octetString = (ASN1OctetString)in.readObject();
+			return octetString.getOctets();
 		} catch (IOException e) {
+			BasicLogger.logException(getClass(), "Failed to send or receive message", e, LogLevel.ERROR);
 			e.printStackTrace(log);
 			log.flush();
-			throw new CardTerminalException("Could not open connection or connection reset");
-		}
-
-		// TODO: Close socket on FF000000?
-
-		if (!(derResponse instanceof ASN1TaggedObject)) {
-			throw new CardTerminalException("Illegal state: Response is not of type ASN1TaggedObject");
-		}
-
-		try {
-			byte[] encodedResponse = derResponse.getEncoded();
-			TlvDataObject tlvDataObject = TlvDataObjectFactory.createTLVDataObject(encodedResponse);
-			encodedResponse = tlvDataObject.getValueField();
-			return encodedResponse;
-		} catch (IOException e) {
-			e.printStackTrace();
-			throw new CardTerminalException("Response of type ASN1TaggedObject cannot be encoded to bytes");
+			throw new WrappingCardTerminalException("Could not open connection or connection reset", e);
 		}
 	}
 
