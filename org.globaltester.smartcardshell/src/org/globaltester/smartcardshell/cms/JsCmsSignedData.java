@@ -1,6 +1,7 @@
 package org.globaltester.smartcardshell.cms;
 
 import java.lang.reflect.Field;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Enumeration;
 import java.util.Iterator;
@@ -13,9 +14,11 @@ import org.bouncycastle.asn1.cms.SignedData;
 import org.bouncycastle.cert.X509CertificateHolder;
 import org.bouncycastle.cms.CMSException;
 import org.bouncycastle.cms.CMSSignedData;
+import org.bouncycastle.cms.SignerId;
 import org.bouncycastle.cms.SignerInformation;
 import org.bouncycastle.cms.SignerInformationStore;
 import org.bouncycastle.cms.jcajce.JcaSimpleSignerInfoVerifierBuilder;
+import org.bouncycastle.util.Selector;
 import org.bouncycastle.util.Store;
 import org.mozilla.javascript.Context;
 import org.mozilla.javascript.Function;
@@ -162,6 +165,13 @@ public class JsCmsSignedData extends JsCMSSignedData {
 			final Function funObj) throws Exception {
 		return JsCMSSignedData.jsFunction_getSignerInfoSIDType(cx, thisObj, args, funObj);
 	}
+	
+	public static <T> Collection<T> castCollection(Class<? extends T> clazz, Collection<?> c) {
+		Collection<T> r = new ArrayList<T>(c.size());
+	    for(Object o: c)
+	      r.add(clazz.cast(o));
+	    return r;
+	}
 
 	public static boolean jsFunction_isCertificateAvailable(final Context cx, final Scriptable thisObj,
 			final Object[] args, final Function funObj) throws Exception {
@@ -177,8 +187,12 @@ public class JsCmsSignedData extends JsCMSSignedData {
 		Object[] allSigners = signers.getSigners().toArray();
 		SignerInformation si = (SignerInformation) allSigners[index];
 		Store<X509CertificateHolder> certs = cms.signedDataExt.getCertificates();
-		Collection<X509CertificateHolder> certCollection = certs.getMatches(si.getSID());
-		return !certCollection.isEmpty();
+
+
+		SignerId sid = si.getSID();	
+		Selector<X509CertificateHolder> selector = new SignerIdSelector(sid);
+		
+		return !certs.getMatches(selector).isEmpty();
 	}
 
 	public static Scriptable jsFunction_getCertificate(final Context cx, final Scriptable thisObj, final Object[] args,
@@ -241,7 +255,7 @@ public class JsCmsSignedData extends JsCMSSignedData {
 		SignerInformation si = (SignerInformation) allSigners[index];
 		if (certHolder == null) {
 			Store<X509CertificateHolder> certs = cms.signedDataExt.getCertificates();
-			Collection<X509CertificateHolder> certCollection = certs.getMatches(si.getSID());
+			Collection<X509CertificateHolder> certCollection = certs.getMatches(new SignerIdSelector(si.getSID()));
 			if (certCollection.isEmpty())
 				GPError.throwAsGPErrorEx(cms, GPError.OBJECT_NOT_FOUND, 0,
 						"There are no signer certificates within the encoded CMS structure");
