@@ -16,6 +16,12 @@ import de.cardcontact.tlv.HexString;
  * 
  */
 public class TfwTerminalTest {
+
+	private void syncedNotify(Object sync) {
+		synchronized (sync) {
+			sync.notify();
+		}
+	}
 	
 	@Test
 	public void terminalsAvailable() throws Exception {
@@ -45,17 +51,11 @@ public class TfwTerminalTest {
 			if (t.isCardPresent(0)) {
 				t.open();
 				t.connectToCard(0);
-				synchronized (sync) {
-					sync.notify();
-				}
+				syncedNotify(sync);
 				t.sendMessage(0, 2, HexString.parseHexString("810102"));
-				synchronized (sync) {
-					sync.notify();
-				}
+				syncedNotify(sync);
 				t.sendMessage(0, 2, HexString.parseHexString("810101820111830100"));
-				synchronized (sync) {
-					sync.notify();
-				}
+				syncedNotify(sync);
 				t.sendMessage(0, 2, HexString.parseHexString("810108820111830100"));
 
 				t.close();
