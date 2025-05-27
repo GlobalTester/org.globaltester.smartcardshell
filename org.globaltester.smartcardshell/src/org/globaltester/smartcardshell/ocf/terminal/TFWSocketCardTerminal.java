@@ -4,10 +4,10 @@ import java.io.IOException;
 import java.net.SocketException;
 
 import org.bouncycastle.asn1.ASN1InputStream;
-import org.bouncycastle.asn1.ASN1OctetString;
 import org.bouncycastle.asn1.ASN1OutputStream;
 import org.bouncycastle.asn1.DEROctetString;
 import org.bouncycastle.asn1.DERTaggedObject;
+import org.bouncycastle.asn1.DLTaggedObject;
 import org.globaltester.logging.BasicLogger;
 import org.globaltester.logging.tags.LogLevel;
 import org.globaltester.smartcardshell.WrappingCardTerminalException;
@@ -18,6 +18,9 @@ import opencard.core.terminal.CommandAPDU;
 
 public class TFWSocketCardTerminal extends SocketCardTerminal {
 
+	ASN1InputStream in;
+	ASN1OutputStream out;
+	
 	public TFWSocketCardTerminal(String name, String type, String device, String hostname) {
 		super(name, type, device, hostname);
 	}
@@ -36,14 +39,18 @@ public class TFWSocketCardTerminal extends SocketCardTerminal {
 			throw new CardTerminalException("Not connected");
 		}
 
-		try (var in = new ASN1InputStream(socket.getInputStream())){
-			var out = ASN1OutputStream.create(socket.getOutputStream());
+		try {
+			if (in == null)
+				in = new ASN1InputStream(socket.getInputStream());
+			if (out == null)
+				out = ASN1OutputStream.create(socket.getOutputStream());
 			
 			out.writeObject(new DERTaggedObject(false, 64, tag, new DEROctetString(bytes)));
 			out.flush();
 
-			ASN1OctetString octetString = (ASN1OctetString)in.readObject();
-			return octetString.getOctets();
+			var primitive = in.readObject();
+			var dlTagged = (DLTaggedObject) primitive;
+			return ((DEROctetString)dlTagged.getBaseObject()).getOctets();
 		} catch (IOException e) {
 			BasicLogger.logException(getClass(), "Failed to send or receive message", e, LogLevel.ERROR);
 			e.printStackTrace(log);
@@ -95,6 +102,20 @@ public class TFWSocketCardTerminal extends SocketCardTerminal {
 	@Override
 	public void close() throws CardTerminalException {
 		closeSocket();
+		try {
+			in.close();
+		} catch (IOException e) {
+			BasicLogger.logException(getClass(), e);
+			e.printStackTrace(log);
+			log.flush();
+		}
+		try {
+			out.close();
+		} catch (IOException e) {
+			BasicLogger.logException(getClass(), e);
+			e.printStackTrace(log);
+			log.flush();
+		}
 		log.close();
 	}
 
