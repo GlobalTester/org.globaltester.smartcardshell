@@ -103,14 +103,16 @@ public class TFWSocketCardTerminal extends SocketCardTerminal {
 	public void close() throws CardTerminalException {
 		closeSocket();
 		try {
-			in.close();
+			if (in != null)
+				in.close();
 		} catch (IOException e) {
 			BasicLogger.logException(getClass(), e);
 			e.printStackTrace(log);
 			log.flush();
 		}
 		try {
-			out.close();
+			if (out != null)
+				out.close();
 		} catch (IOException e) {
 			BasicLogger.logException(getClass(), e);
 			e.printStackTrace(log);
