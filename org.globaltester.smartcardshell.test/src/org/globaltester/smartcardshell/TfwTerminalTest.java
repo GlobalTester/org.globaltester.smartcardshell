@@ -16,14 +16,9 @@ import de.cardcontact.tlv.HexString;
  * 
  */
 public class TfwTerminalTest {
-
-	byte OCTET_STRING_TAG = 4;
-	byte TAG=81;
 	
 	@Test
 	public void terminalsAvailable() throws Exception {
-		
-		
 		try (ServerSocket tfwServer = new ServerSocket(0)) {
 			Object sync = new Object();
 			Thread server = new Thread(new Runnable() {
@@ -33,7 +28,7 @@ public class TfwTerminalTest {
 					try {
 						Socket socket = tfwServer.accept();
 						while (true) {
-							socket.getOutputStream().write(new byte [] { TAG, /* length */ 2, 1, 2});
+							socket.getOutputStream().write(HexString.parseHexString("81020102"));
 							synchronized (sync) {
 								sync.wait();	
 							}
