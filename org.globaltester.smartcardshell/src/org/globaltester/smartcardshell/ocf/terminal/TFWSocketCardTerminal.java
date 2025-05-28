@@ -20,7 +20,7 @@ public class TFWSocketCardTerminal extends SocketCardTerminal {
 
 	ASN1InputStream in;
 	ASN1OutputStream out;
-	
+
 	public TFWSocketCardTerminal(String name, String type, String device, String hostname) {
 		super(name, type, device, hostname);
 	}
@@ -40,11 +40,9 @@ public class TFWSocketCardTerminal extends SocketCardTerminal {
 		}
 
 		try {
-			if (in == null)
-				in = new ASN1InputStream(socket.getInputStream());
-			if (out == null)
-				out = ASN1OutputStream.create(socket.getOutputStream());
-			
+			in = new ASN1InputStream(socket.getInputStream());
+			out = ASN1OutputStream.create(socket.getOutputStream());
+
 			out.writeObject(new DERTaggedObject(false, 64, tag, new DEROctetString(bytes)));
 			out.flush();
 
