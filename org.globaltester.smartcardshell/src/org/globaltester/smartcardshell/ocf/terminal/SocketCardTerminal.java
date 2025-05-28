@@ -13,6 +13,9 @@ import java.net.SocketException;
 import java.net.UnknownHostException;
 import java.util.Arrays;
 
+import org.globaltester.logging.BasicLogger;
+import org.globaltester.logging.tags.LogLevel;
+
 import opencard.core.terminal.CardID;
 import opencard.core.terminal.CardTerminal;
 import opencard.core.terminal.CardTerminalException;
@@ -35,7 +38,7 @@ public class SocketCardTerminal extends CardTerminal {
 	protected PrintWriter log = null;
 	private int port = 0;
 	protected Socket socket = null;
-
+	
 	/**
 	 * @param name
 	 *            Name of the CardTerminal class
@@ -54,6 +57,7 @@ public class SocketCardTerminal extends CardTerminal {
 		try {
 			addSlots(1);
 		} catch (CardTerminalException e) {
+			BasicLogger.logException(getClass(), "Could not add slot", e, LogLevel.ERROR);
 			e.printStackTrace(log);
 			log.flush();
 		}
@@ -75,7 +79,9 @@ public class SocketCardTerminal extends CardTerminal {
 						.parseHexString("FF000000")));
 				closeSocket();
 			} catch (IOException e) {
-				log.println("Trace close -> exchange exception");
+				String message = "Trace close -> exchange exception";
+				BasicLogger.logException(getClass(), message, e, LogLevel.TRACE);
+				log.println(message);
 				e.printStackTrace(log);
 				log.flush();
 			}
@@ -95,13 +101,17 @@ public class SocketCardTerminal extends CardTerminal {
 			socket.connect(new InetSocketAddress(host, port), 1000);
 			socket.setSoTimeout(0);
 		} catch (UnknownHostException e) {
-			log.println("Trace connectToCard -> UnknownHostException");
+			var message = "Trace connectToCard -> UnknownHostException";
+			BasicLogger.logException(getClass(), message, e, LogLevel.ERROR);
+			log.println(message);
 			e.printStackTrace(log);
 			log.flush();
 			throw new CardTerminalException(e.getLocalizedMessage());
 		} catch (IOException e) {
 			socket = null;
-			log.println("Trace connectToCard -> IOException");
+			var message = "Trace connectToCard -> IOException";
+			BasicLogger.logException(getClass(), message, e, LogLevel.ERROR);
+			log.println(message);
 			e.printStackTrace(log);
 			log.flush();
 			return false;
@@ -118,7 +128,9 @@ public class SocketCardTerminal extends CardTerminal {
 				socket.close();	
 			}
 		} catch (IOException e) {
-			log.println("Trace close -> socket.close exception");
+			var message = "Trace close -> socket.close exception";
+			BasicLogger.logException(getClass(), message, e, LogLevel.TRACE);
+			log.println(message);
 			e.printStackTrace(log);
 			log.flush();
 		}
@@ -171,10 +183,10 @@ public class SocketCardTerminal extends CardTerminal {
 			in = new BufferedReader(new InputStreamReader(socket
 					.getInputStream()));
 		} catch (IOException e) {
+			BasicLogger.logException(getClass(), "Failed to create streams", e, LogLevel.ERROR);
 			e.printStackTrace(log);
 			log.flush();
-			throw new CardTerminalException(
-					"Could not open connection or connection reset");
+			throw new CardTerminalException("Could not open connection or connection reset");
 		}
 
 		String apduString = HexString.hexifyByteArray(apdu.getBytes());
@@ -185,10 +197,11 @@ public class SocketCardTerminal extends CardTerminal {
 		try {
 			responseApduString = in.readLine();
 		} catch (IOException e) {
-			log.println("Trace exchange -> readLine exception");
-			log.println("> " + apduString);
-			log.println("< " + responseApduString);
-			log.flush();
+			var message = "Trace exchange -> readLine exception" + System.lineSeparator()
+					+ "> " + apduString + System.lineSeparator()
+					+ "< " + responseApduString + System.lineSeparator();
+			BasicLogger.logException(getClass(), message, e, LogLevel.ERROR);
+			log.println(message);
 			e.printStackTrace(log);
 			log.flush();
 			throw new CardTerminalException(
@@ -207,7 +220,9 @@ public class SocketCardTerminal extends CardTerminal {
 		try {
 			responseApdu = HexString.parseHexString(responseApduString);
 		} catch (RuntimeException e) {
-			log.println("Trace exchange -> parseHexString exception");
+			var message = "Trace exchange -> parseHexString exception";
+			BasicLogger.logException(getClass(), message, e, LogLevel.ERROR);
+			log.println(message);
 			e.printStackTrace(log);
 			log.flush();
 			throw new CardTerminalException("Malformed response by simulator");
